@@ -4,12 +4,14 @@ import {
     Search, MapPin, Calendar, DollarSign, Heart, CheckCircle,
     ArrowRight, ChevronRight, ChevronLeft, Star, Users, Zap, Shield, TrendingUp,
     Mic2, Music2, PersonStanding, Radio, Camera, Lightbulb, Globe,
-    Play, RefreshCw, GitCompare, BookOpen, X, Loader2, LogOut, Menu, User
+    Play, RefreshCw, GitCompare, BookOpen, X, Loader2, LogOut, Menu, User, MessageCircle
 } from "lucide-react";
 import Footer from "../components/Footer";
 import api from "../lib/api";
 import { useAuth } from "../context/AuthContext";
 import toast from "react-hot-toast";
+import ChatDrawer from "../components/chat/ChatDrawer";
+import { getUnreadCount } from "../../services/chatService";
 import { getArtists, getCategories, getNearYou, getStats } from "../services/discoveryService";
 import { toggleFavorite, getFavorites } from "../services/favoriteService";
 import { getBookings } from "../services/bookingService";
@@ -249,6 +251,8 @@ export default function HomePage() {
     const [popularArtistsLoading, setPopularArtistsLoading] = useState(false);
     const [browseCategories, setBrowseCategories] = useState<CategoryData[]>(ALL_CATEGORIES_DATA);
     const [browseCategoriesLoading, setBrowseCategoriesLoading] = useState(true);
+    const [chatOpen, setChatOpen] = useState(false);
+    const [unreadChats, setUnreadChats] = useState(0);
     const [likedArtists, setLikedArtists] = useState<Set<string | number>>(new Set());
     const [favoriteLoadingIds, setFavoriteLoadingIds] = useState<Set<string | number>>(new Set());
     const [unreadNotificationsCount, setUnreadNotificationsCount] = useState(0);
@@ -259,6 +263,15 @@ export default function HomePage() {
                 setLikedArtists(new Set(data.map(f => f.id)));
             })
             .catch(() => {});
+    }, []);
+
+    useEffect(() => {
+        const refresh = () => {
+            getUnreadCount().then(setUnreadChats).catch(() => {});
+        };
+        refresh();
+        const interval = setInterval(refresh, 15000);
+        return () => clearInterval(interval);
     }, []);
 
     useEffect(() => {
@@ -751,6 +764,20 @@ export default function HomePage() {
 
 {/* Auth / Account */}
                       <div className="flex items-center gap-2 sm:gap-4">
+                         {/* Chats */}
+                         <button
+                             onClick={() => setChatOpen(true)}
+                             className="relative p-2 text-gray-400 hover:text-[#7C3AED] transition-colors"
+                             title="Messages"
+                             aria-label="Open messages"
+                         >
+                             <MessageCircle size={20} />
+                             {unreadChats > 0 && (
+                                 <span className="absolute -top-0.5 -right-0.5 z-10 bg-[#7C3AED] text-white text-[10px] font-black min-w-[18px] h-[18px] px-1 rounded-full flex items-center justify-center border-2 border-white">
+                                     {unreadChats > 9 ? '9+' : unreadChats}
+                                 </span>
+                             )}
+                         </button>
                          <div className="relative">
                              <div
                                  onClick={() => navigate("/customerAccount")}
@@ -1104,6 +1131,9 @@ export default function HomePage() {
 
                 <Footer />
             </div>
+
+            {/* Chats */}
+            <ChatDrawer open={chatOpen} onClose={() => setChatOpen(false)} role="customer" />
         </div>
     );
 }

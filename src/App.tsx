@@ -6,6 +6,8 @@ import Account from "./artist/pages/artist/account.tsx";
 import Information from "./artist/pages/auth/informations.tsx";
 import Verification from "./artist/pages/auth/verification.tsx";
 import Talent from "./artist/pages/auth/talent.tsx";
+import Payment from "./artist/pages/auth/payment.tsx";
+import PaymentResult from "./artist/pages/auth/paymentResult.tsx";
 import Signup from "./artist/pages/auth/signup.tsx";
 import EditProfile from "./artist/pages/artist/editProfile.tsx";
 import Bookings from "./artist/pages/artist/bookingRequests.tsx";
@@ -42,6 +44,9 @@ function App() {
                 <Route path="/account" element={<Account />} />
                 <Route path="/verification" element={<Verification />} />
                 <Route path="/talent" element={<Talent />} />
+                <Route path="/payment" element={<Payment />} />
+                <Route path="/payment/success" element={<PaymentResult />} />
+                <Route path="/payment/cancel" element={<PaymentResult />} />
                 <Route path="/signup" element={<Signup />} />
                 <Route path="/editProfile" element={<EditProfile />} />
                 <Route path="/bookingRequests" element={<Bookings />} />

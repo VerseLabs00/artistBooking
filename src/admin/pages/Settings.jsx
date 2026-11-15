@@ -54,6 +54,7 @@ export default function Settings() {
 
   const [commissionInput, setCommissionInput] = useState(settings.commissionRate)
   const [featuredInput, setFeaturedInput] = useState(settings.featuredListingPrice)
+  const [feeInput, setFeeInput] = useState(0)
   const [loading, setLoading] = useState(false)
   const [maintenanceLoading, setMaintenanceLoading] = useState(false)
   const [initialLoading, setInitialLoading] = useState(true)
@@ -67,6 +68,7 @@ export default function Settings() {
       const data = await settingsApi.getSettings()
       setCommissionInput(data.commission_rate)
       setFeaturedInput(data.featured_listing_price)
+      setFeeInput(data.artist_registration_fee ?? 500)
       dispatch(updateCommissionRate(data.commission_rate))
       dispatch(updateFeaturedPrice(data.featured_listing_price))
       dispatch(setMaintenanceMode(!!data.maintenance_mode))
@@ -82,7 +84,8 @@ export default function Settings() {
     try {
       await settingsApi.updateSettings({
         commission_rate: Number(commissionInput),
-        featured_listing_price: Number(featuredInput)
+        featured_listing_price: Number(featuredInput),
+        artist_registration_fee: Number(feeInput)
       })
       dispatch(updateCommissionRate(Number(commissionInput)))
       dispatch(updateFeaturedPrice(Number(featuredInput)))
@@ -150,6 +153,12 @@ export default function Settings() {
             <input type="number" value={featuredInput} onChange={e => setFeaturedInput(e.target.value)} className="w-28 text-center border border-gray-200 rounded-lg py-1.5 text-sm font-bold focus:outline-none focus:border-primary" />
           </div>
         </SettingsRow>
+        <SettingsRow label="Artist Registration Fee" subtitle="One-time fee an artist pays to activate their account (LKR)">
+          <div className="flex items-center gap-2">
+            <span className="text-sm text-gray-400">LKR</span>
+            <input type="number" value={feeInput} onChange={e => setFeeInput(e.target.value)} min={0} className="w-28 text-center border border-gray-200 rounded-lg py-1.5 text-sm font-bold focus:outline-none focus:border-primary" />
+          </div>
+        </SettingsRow>
         <div className="pt-2">
           <button onClick={saveFinance} disabled={loading} className="btn-primary disabled:opacity-50">
             {loading ? 'Saving...' : 'Save Finance Settings'}
@@ -202,7 +211,7 @@ export default function Settings() {
 
       <div className="bg-gray-900 text-white rounded-2xl p-6">
         <h3 className="text-sm font-bold mb-4 text-gray-300">Current Settings Summary</h3>
-        <div className="grid grid-cols-3 gap-4">
+        <div className="grid grid-cols-2 md:grid-cols-4 gap-4">
           <div>
             <p className="text-xs text-gray-400">Commission</p>
             <p className="text-2xl font-extrabold">{settings.commissionRate}%</p>
@@ -214,6 +223,10 @@ export default function Settings() {
           <div>
             <p className="text-xs text-gray-400">Featured Price</p>
             <p className="text-2xl font-extrabold">LKR {settings.featuredListingPrice.toLocaleString()}</p>
+          </div>
+          <div>
+            <p className="text-xs text-gray-400">Artist Registration Fee</p>
+            <p className="text-2xl font-extrabold">LKR {Number(feeInput || 0).toLocaleString()}</p>
           </div>
         </div>
       </div>

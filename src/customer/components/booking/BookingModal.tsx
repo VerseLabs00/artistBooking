@@ -9,7 +9,6 @@ interface BookingModalProps {
   artistProfileId: string
   artistName: string
   fullPrice: number
-  advance: number
 }
 
 const WEEKDAYS = ['S', 'M', 'T', 'W', 'T', 'F', 'S']
@@ -55,7 +54,7 @@ function Clock24({ value, onChange }: { value: number; onChange: (h: number) => 
   const PADDING = ITEM_H // centers the middle row
   const hours = Array.from({ length: 24 }, (_, i) => i)
   const listRef = useRef<HTMLDivElement>(null)
-  const scrollTimeout = useRef<ReturnType<typeof setTimeout>>()
+  const scrollTimeout = useRef<ReturnType<typeof setTimeout> | undefined>(undefined)
 
   useEffect(() => {
     listRef.current?.scrollTo({ top: value * ITEM_H, behavior: 'auto' })
@@ -346,30 +345,17 @@ function Step2({
 }
 
 function Step3({
-                 artistName, fullPrice, advance, selectedDateKey, startHour, venue, eventType, customerPhone,
+                 artistName, fullPrice, selectedDateKey, startHour, venue, eventType, customerPhone,
                  onPrev, onConfirm, loading, error,
                }: {
-  artistName: string; fullPrice: number; advance: number
+  artistName: string; fullPrice: number
   selectedDateKey: string; startHour: number
   venue: string; eventType: string; customerPhone: string
   onPrev: () => void; onConfirm: () => void
   loading: boolean; error: string
 }) {
-  const [commissionRate, setCommissionRate] = useState(15)
   const safeFullPrice = Number(fullPrice) || 0
-  const safeAdvance = Number(advance) || 0
-  const platformFee = +(safeAdvance * commissionRate / 100).toFixed(2)
-  const totalPayment = +(safeAdvance + platformFee).toFixed(2)
-  const balance = safeFullPrice - safeAdvance
   const [y, m, d] = selectedDateKey.split('-').map(Number)
-
-  useEffect(() => {
-    // Fetch commission rate from public settings endpoint
-    fetch(`${import.meta.env.VITE_API_BASE_URL || 'http://localhost:8000/api'}/settings`)
-        .then(res => res.json())
-        .then(data => setCommissionRate(data.commission_rate || 15))
-        .catch(() => setCommissionRate(15))
-  }, [])
 
   return (
       <div className="flex flex-col h-full">
@@ -387,14 +373,10 @@ function Step3({
 
           <div className="bg-gray-50 rounded-xl p-4 text-sm space-y-2">
             <div className="flex justify-between"><span className="text-gray-500">Total Price</span><span className="font-medium text-gray-900">LKR {safeFullPrice.toLocaleString()}</span></div>
-            <div className="flex justify-between text-red-600"><span>Advance</span><span className="font-bold">LKR {safeAdvance.toLocaleString()}</span></div>
-            <div className="flex justify-between text-blue-600"><span>Platform Booking Fee ({commissionRate}%)</span><span className="font-bold">LKR {platformFee.toLocaleString()}</span></div>
-            <div className="flex justify-between font-bold text-gray-900 pt-2 border-t border-gray-200"><span>Total to Pay Now</span><span>LKR {totalPayment.toLocaleString()}</span></div>
-            <div className="flex justify-between"><span className="text-gray-500">Balance Due</span><span className="font-medium text-gray-500">LKR {balance.toLocaleString()}</span></div>
           </div>
 
           <p className="text-xs text-gray-400 text-center px-2">
-            Your booking request will be sent to the artist. Once they accept, you'll be able to complete the advance payment.
+            Your booking request will be sent to the artist. Once they accept, you can chat with them from your account.
           </p>
 
           {error && <p className="text-sm text-red-500 text-center">{error}</p>}
@@ -419,22 +401,6 @@ function Step3({
   )
 }
 
-function submitToPayHere(payhere: Record<string, string>) {
-  const form = document.createElement('form')
-  form.method = 'POST'
-  form.action = payhere.checkout_url
-  Object.entries(payhere).forEach(([key, value]) => {
-    if (key === 'checkout_url') return
-    const input = document.createElement('input')
-    input.type = 'hidden'
-    input.name = key
-    input.value = value
-    form.appendChild(input)
-  })
-  document.body.appendChild(form)
-  form.submit()
-}
-
 const stepInfo = [
   { title: 'Set Date & Time', desc: 'Choose your preferred event date and start time.' },
   { title: 'Event Details', desc: 'Tell us where the event is and what type it is.' },
@@ -443,12 +409,10 @@ const stepInfo = [
 
 function BookingSentStep({
                            artistName,
-                           totalPayment,
                            onViewBookings,
                            onClose,
                          }: {
   artistName: string
-  totalPayment: number
   onViewBookings: () => void
   onClose: () => void
 }) {
@@ -463,15 +427,8 @@ function BookingSentStep({
 
         <h2 className="text-2xl font-bold text-gray-900 mb-2">Booking Request Sent!</h2>
         <p className="text-sm text-gray-500 mb-6 max-w-xs leading-relaxed">
-          Your request has been sent to <strong>{artistName}</strong>. Once they accept, you'll need to complete the advance payment.
+          Your request has been sent to <strong>{artistName}</strong>. Once they accept, you'll be able to chat with the artist.
         </p>
-
-        {/* Payment info box */}
-        <div className="w-full bg-amber-50 border border-amber-200 rounded-2xl p-4 mb-6 text-left">
-          <p className="text-xs font-bold text-amber-700 uppercase tracking-wider mb-1">Payment due after acceptance</p>
-          <p className="text-2xl font-black text-amber-800">LKR {totalPayment.toLocaleString()}</p>
-          <p className="text-xs text-amber-600 mt-1">Advance + platform fee · Only charged after artist accepts</p>
-        </div>
 
         <div className="flex flex-col gap-3 w-full">
           <button
@@ -491,11 +448,10 @@ function BookingSentStep({
   )
 }
 
-export default function BookingModal({ onClose, artistProfileId, artistName, fullPrice, advance }: BookingModalProps) {
+export default function BookingModal({ onClose, artistProfileId, artistName, fullPrice }: BookingModalProps) {
   const navigate = useNavigate()
   const [step, setStep] = useState(1)
   const [sent, setSent] = useState(false)
-  const [sentTotalPayment, setSentTotalPayment] = useState(0)
 
   const [selectedDateKey, setSelectedDateKey] = useState('')
   const [startHour, setStartHour] = useState(10)
@@ -518,7 +474,7 @@ export default function BookingModal({ onClose, artistProfileId, artistName, ful
     try {
       const timeStr = `${String(startHour).padStart(2, '0')}:00`
 
-      const data = await initiateBooking({
+      await initiateBooking({
         artist_profile_id: artistProfileId,
         event_date: selectedDateKey,
         event_start_time: timeStr,
@@ -529,7 +485,6 @@ export default function BookingModal({ onClose, artistProfileId, artistName, ful
       })
 
       // No PayHere redirect — just show success panel
-      setSentTotalPayment(Number(data.booking.total_payment))
       setSent(true)
     } catch (err: unknown) {
       const axiosErr = err as { response?: { data?: { message?: string; errors?: Record<string, string[]> } } }
@@ -579,7 +534,6 @@ export default function BookingModal({ onClose, artistProfileId, artistName, ful
             {sent ? (
                 <BookingSentStep
                     artistName={artistName}
-                    totalPayment={sentTotalPayment}
                     onViewBookings={() => {
                       onClose()
                       navigate('/customerAccount', { state: { tab: 'bookings' } })
@@ -612,7 +566,6 @@ export default function BookingModal({ onClose, artistProfileId, artistName, ful
                 <Step3
                     artistName={artistName}
                     fullPrice={fullPrice}
-                    advance={advance}
                     selectedDateKey={selectedDateKey}
                     startHour={startHour}
                     venue={venue}

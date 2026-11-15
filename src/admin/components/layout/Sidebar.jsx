@@ -1,10 +1,13 @@
 import {Link, NavLink, useNavigate} from 'react-router-dom'
+import { useEffect, useState } from 'react'
 import { useSelector, useDispatch } from 'react-redux'
 import {
   LayoutDashboard, Users, UserCheck, ShoppingBag, Settings, LogOut, X,
   Mic2, AlertCircle, Banknote,
 } from 'lucide-react'
 import { logoutThunk } from '../../features/auth/authSlice'
+import { fetchArtistPayments } from '../../features/artistPayments/artistPaymentsSlice'
+import { getDuePaymentsApi } from '../../api/bookingsApi'
 import toast from 'react-hot-toast'
 
 const navItems = [
@@ -13,7 +16,8 @@ const navItems = [
   { label: 'Verification', path: 'verification',  icon: <UserCheck size={18} />, countKey: 'verification', urgent: true },
   { label: 'Customers',    path: 'customers',     icon: <Users size={18} /> },
   { label: 'Bookings',     path: 'bookings',      icon: <ShoppingBag size={18} />, countKey: 'bookings' },
-  { label: 'Due Payments', path: 'due-payments',  icon: <Banknote size={18} />, urgent: true },
+  { label: 'Due Payments', path: 'due-payments',  icon: <Banknote size={18} />, urgent: true, countKey: 'duePayments' },
+  { label: 'Artist Payments', path: 'artist-payments', icon: <Banknote size={18} />, countKey: 'artistPayments', urgent: true },
   { label: 'Settings',     path: 'settings',      icon: <Settings size={18} /> },
 ]
 
@@ -22,13 +26,24 @@ export default function Sidebar({ open, onClose }) {
   const artistCount      = useSelector(s => s.artists.list.length)
   const verificationCount = useSelector(s => s.verification.list.length)
   const bookingsCount    = useSelector(s => s.bookings.list.length)
+  const artistPaymentsCount = useSelector(s => s.artistPayments.list.filter(p => p.status === 'paid').length)
+  const [duePaymentsCount, setDuePaymentsCount] = useState(0)
   const dispatch = useDispatch()
   const navigate = useNavigate()
+
+  useEffect(() => {
+    dispatch(fetchArtistPayments({ status: 'paid', per_page: 50 }))
+    getDuePaymentsApi()
+      .then(({ data }) => setDuePaymentsCount(data.count ?? (data.artists?.length || 0)))
+      .catch(() => {})
+  }, [dispatch])
 
   const getCounts = (key) => {
     if (key === 'artists')      return artistCount
     if (key === 'verification') return verificationCount
     if (key === 'bookings')     return bookingsCount
+    if (key === 'artistPayments') return artistPaymentsCount
+    if (key === 'duePayments')  return duePaymentsCount
     return null
   }
 

@@ -28,6 +28,10 @@ function normaliseVerification(a) {
       ? new Date(a.created_at).toDateString() === new Date().toDateString()
       : false,
     isResubmitted: a.is_resubmitted ?? false,
+    // Registration fee status: documents AND payment must both be verified.
+    paymentStatus: a.payment_status ?? 'unpaid',
+    paymentAmount: a.payment_amount != null ? parseFloat(a.payment_amount) : null,
+    isOnboarded: a.is_onboarded ?? false,
     submittedDate: a.created_at
       ? new Date(a.created_at).toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' })
       : '—',

@@ -1,5 +1,6 @@
 import { useEffect, useState, useRef } from "react";
 import { useNavigate } from "react-router-dom";
+import { useOnboardingGuard } from "../../hooks/useOnboardingGuard";
 import {
     Heart, Play, Music, MapPin, Users, Star,
     Instagram, Facebook, Twitter, Mail, Youtube, Music2, Home, LogOut, X, Camera, Image as ImageIcon
@@ -240,6 +241,7 @@ function MediaPreviewCard({ item, onDelete, isPlaying, onPlay }: {
 }
 
 export default function ArtistProfile() {
+    useOnboardingGuard();
     const navigate = useNavigate();
     const { clearAuth } = useAuth();
     const [profile, setProfile] = useState<Profile | null>(null);
@@ -252,6 +254,8 @@ export default function ArtistProfile() {
     const [showFavModal, setShowFavModal] = useState(false)
     const [favCustomers, setFavCustomers] = useState<Array<{ name: string; email: string; favorited_at: string }>>([])
     const [favCount, setFavCount] = useState(0)
+    const [approval, setApproval] = useState<{ payment_done: boolean; payment_approved: boolean } | null>(null)
+    const [approvalLoaded, setApprovalLoaded] = useState(false)
     const [lightboxOpen, setLightboxOpen] = useState(false);
     const [lightboxUrl, setLightboxUrl] = useState("");
     const [lightboxType, setLightboxType] = useState<"image" | "youtube" | "spotify" | "video" | "link">("image");
@@ -311,6 +315,14 @@ export default function ArtistProfile() {
         fetchProfile();
         fetchStats();
         fetchFavoritedBy();
+
+        api.get("/onboarding/status")
+            .then(({ data }) => setApproval({ payment_done: data.payment_done, payment_approved: data.payment_approved }))
+            .catch(() => {
+                // If we can't confirm the payment state, don't show a false warning.
+                setApproval({ payment_done: true, payment_approved: true })
+            })
+            .finally(() => setApprovalLoaded(true))
 
         const handleStatusUpdate = () => {
             fetchStats();
@@ -619,6 +631,35 @@ export default function ArtistProfile() {
 
             {/* MAIN WRAPPER — mt-4 (no negative margin; hero overlap handled by avatar position) */}
             <div className="max-w-6xl mx-auto px-4 mt-4 relative z-20">
+
+                {approvalLoaded && !approval?.payment_approved && (
+                    // The avatar bleeds 64px below the hero (128px tall at -bottom-16)
+                    // and sits at z-30, so the banner is pushed below that edge — otherwise
+                    // the profile picture covers the warning.
+                    <div className="pt-16">
+                        <div className="mb-4 flex items-start gap-3 bg-red-50 border border-red-200 rounded-2xl px-4 py-3">
+                        <span className="text-red-600 text-lg leading-none mt-0.5">⚠</span>
+                        <div>
+                            <p className="text-sm font-semibold text-red-700">
+                                {!approval?.payment_done ? "Pay to make your profile visible on the site" : "Your account is pending approval"}
+                            </p>
+                            <p className="text-xs text-red-600 mt-0.5">
+                                {!approval?.payment_done
+                                    ? "Your profile is hidden from customers. Pay the one-time registration fee to activate your account."
+                                    : "Your profile is hidden from customers until an admin confirms your registration payment."}
+                            </p>
+                            {!approval?.payment_done && (
+                                <button
+                                    onClick={() => navigate("/payment")}
+                                    className="mt-2 text-xs font-bold text-red-700 underline"
+                                >
+                                    Pay now →
+                                </button>
+                            )}
+                        </div>
+                        </div>
+                    </div>
+                )}
 
                 <div className="grid grid-cols-1 lg:grid-cols-[340px_1fr] gap-6 items-start">
 

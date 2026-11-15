@@ -96,7 +96,7 @@ const Talent: React.FC = () => {
 
         // If data is already saved and user hasn't selected a new video, just navigate
         if (dataAlreadySaved && video && !video.file) {
-            navigate("/account");
+            navigate("/payment");
             return;
         }
 
@@ -123,7 +123,7 @@ const Talent: React.FC = () => {
                 },
             });
 
-            navigate("/account");
+            navigate("/payment");
         } catch (err: any) {
             console.error("Video upload error:", err);
             console.error("Error status:", err.response?.status);
@@ -212,6 +212,10 @@ const Talent: React.FC = () => {
                                     {label}
                                 </div>
                             ))}
+                            <div className="flex items-center gap-2 text-gray-400 font-medium">
+                                <div className="w-5 h-5 rounded-full border flex items-center justify-center text-xs">4</div>
+                                Registration Fee
+                            </div>
                         </div>
 
                         <h2 className="text-lg sm:text-xl font-semibold mb-1">
@@ -309,8 +313,8 @@ const Talent: React.FC = () => {
                         {/* Footer */}
                         <div className="flex flex-col sm:flex-row sm:justify-between sm:items-center gap-4">
                             <div>
-                                <p className="text-sm font-medium">Step 3 of 3</p>
-                                <p className="text-xs text-gray-500">Upload your talent video to complete registration</p>
+                                <p className="text-sm font-medium">Step 3 of 4</p>
+                                <p className="text-xs text-gray-500">Upload your talent video to continue</p>
                             </div>
                             <button
                                 onClick={handleContinue}

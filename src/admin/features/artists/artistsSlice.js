@@ -3,6 +3,7 @@ import {
   getArtistsApi,
   getArtistApi,
   verifyArtistApi,
+  approveArtistPaymentForArtistApi,
   toggleOnboardApi,
   deleteArtistApi,
 } from '../../api/artistsApi'
@@ -52,6 +53,11 @@ function normaliseArtist(a) {
     // Status
     status: statusMap[a.verification_status] ?? a.verification_status ?? 'pending',
     isOnboarded: a.is_onboarded ?? false,
+    // Registration fee: lets the admin confirm payment alongside the documents.
+    paymentStatus: a.payment_status ?? 'unpaid',
+    paymentId: a.payment_id ?? null,
+    paymentAmount: a.payment_amount != null ? parseFloat(a.payment_amount) : null,
+    paymentPaidAt: a.payment_paid_at ?? null,
     // Pricing
     fullPrice:  parseFloat(a.full_price ?? 0),
     advance:    parseFloat(a.advance ?? 0),
@@ -113,6 +119,18 @@ export const verifyArtist = createAsyncThunk(
       return data // { message, artist }
     } catch (err) {
       return rejectWithValue(err.response?.data?.message || 'Action failed')
+    }
+  }
+)
+
+export const approveArtistPayment = createAsyncThunk(
+  'artists/approvePayment',
+  async (id, { rejectWithValue }) => {
+    try {
+      const { data } = await approveArtistPaymentForArtistApi(id)
+      return data // { message, artist }
+    } catch (err) {
+      return rejectWithValue(err.response?.data?.message || 'Payment approval failed')
     }
   }
 )
@@ -185,6 +203,15 @@ const artistsSlice = createSlice({
         const idx = state.list.findIndex(a => a.id === updated.id)
         if (idx !== -1) state.list[idx] = updated
         if (state.selected?.id === updated.id) state.selected = updated
+      })
+
+      // approvePayment → { message, artist }
+      .addCase(approveArtistPayment.fulfilled, (state, { payload }) => {
+        const updated = normaliseArtist(payload.artist ?? payload.data ?? payload)
+        const idx = state.list.findIndex(a => a.id === updated.id)
+        if (idx !== -1) state.list[idx] = { ...state.list[idx], ...updated, paymentStatus: 'approved', isOnboarded: true }
+        if (state.selected?.id === updated.id)
+          state.selected = { ...state.selected, ...updated, paymentStatus: 'approved', isOnboarded: true }
       })
 
       // toggleOnboard → { id, is_onboarded }

@@ -23,6 +23,8 @@ import {
     Save
 } from 'lucide-react'
 import api from "../../api/axios";
+import ChatModal from "../../../customer/components/chat/ChatModal";
+import { useOnboardingGuard } from "../../hooks/useOnboardingGuard";
 
 // --- Extended Booking Type for UI ---
 interface DetailedBooking {
@@ -37,6 +39,7 @@ interface DetailedBooking {
     venue: string;
     agreed_price: number;
     advance_amount: number;
+    payout_amount?: number;
     balance_due: number;
     platform_fee: number;
     artist_amount: number;
@@ -71,10 +74,14 @@ function normalizeBooking(b: any): DetailedBooking {
         customer_phone: b.customer_phone || customer.phone || "N/A",
         payment_status: b.payment_status || "Pending",
         advance_payment_status: b.advance_payment_status || "pending",
+        // Customers never pay online: the artist's payout for a booking is the
+        // full agreed price, not a collected advance.
+        payout_amount: Number(b.payout_amount ?? b.agreed_price ?? 0),
     };
 }
 
 export default function BookingRequests() {
+    useOnboardingGuard();
     const navigate = useNavigate();
     const [bookings, setBookings] = useState<DetailedBooking[]>([]);
     const [loading, setLoading] = useState(true);
@@ -83,6 +90,7 @@ export default function BookingRequests() {
     const [detailsLoading, setDetailsLoading] = useState<string | null>(null);
     const [activeTab, setActiveTab] = useState<'all' | 'new' | 'cancelled' | 'confirmed' | 'completed'>('all');
     const [artistAvatar, setArtistAvatar] = useState<string | null>(null);
+    const [chatBooking, setChatBooking] = useState<{ id: string; name: string; avatar: string | null } | null>(null);
 
     const [earningsModalOpen, setEarningsModalOpen] = useState(false);
     const [bankDetails, setBankDetails] = useState<any>(null);
@@ -198,11 +206,11 @@ export default function BookingRequests() {
         return b.booking_status === activeTab;
     });
 
-    // Advances the artist is still owed (excludes ones the admin has already sent)
+    // Amounts the platform still owes the artist (excludes ones the admin has already paid out)
     const pendingAdvanceBookings = bookings.filter(
-        b => (b.booking_status === 'confirmed' || b.booking_status === 'completed') && Number(b.advance_amount) > 0 && b.advance_payment_status !== 'sent'
+        b => (b.booking_status === 'confirmed' || b.booking_status === 'completed') && Number(b.payout_amount ?? b.agreed_price) > 0 && b.advance_payment_status !== 'sent'
     );
-    const totalExpectedAdvances = pendingAdvanceBookings.reduce((acc, b) => acc + Number(b.advance_amount || 0), 0);
+    const totalExpectedAdvances = pendingAdvanceBookings.reduce((acc, b) => acc + Number(b.payout_amount ?? b.agreed_price ?? 0), 0);
 
     const getStatusColor = (status: string) => {
         switch (status?.toLowerCase()) {
@@ -324,7 +332,7 @@ export default function BookingRequests() {
                                 <div className="space-y-6">
                                     <div className="bg-white p-6 rounded-3xl border border-gray-100 shadow-sm flex items-center justify-between">
                                         <div>
-                                            <p className="text-xs text-gray-500 uppercase font-bold tracking-wider mb-1">Total Expected Advances</p>
+                                            <p className="text-xs text-gray-500 uppercase font-bold tracking-wider mb-1">Total Expected Payouts</p>
                                             <h3 className="text-3xl font-black text-green-600 flex items-center gap-1">
                                                 Rs. {totalExpectedAdvances.toLocaleString()}
                                             </h3>
@@ -337,7 +345,7 @@ export default function BookingRequests() {
                                         </div>
                                     </div>
 
-                                    <h3 className="font-bold text-gray-900 text-lg">Advance Payments</h3>
+                                    <h3 className="font-bold text-gray-900 text-lg">Booking Payouts</h3>
                                     <div className="space-y-3">
                                         {pendingAdvanceBookings.map(booking => (
                                             <div key={booking.id} className="bg-white p-5 rounded-2xl border border-gray-100 shadow-sm flex items-center justify-between">
@@ -351,7 +359,7 @@ export default function BookingRequests() {
                                                     </div>
                                                 </div>
                                                 <div className="text-right">
-                                                    <p className="font-black text-gray-900">Rs. {Number(booking.advance_amount || 0).toLocaleString()}</p>
+                                                    <p className="font-black text-gray-900">Rs. {Number(booking.payout_amount ?? booking.agreed_price ?? 0).toLocaleString()}</p>
                                                     <span className={`inline-block mt-1 px-2 py-0.5 rounded-full text-[10px] font-bold uppercase border ${
                                                         booking.advance_payment_status === 'sent'
                                                             ? 'bg-green-50 text-green-700 border-green-200'
@@ -487,7 +495,7 @@ export default function BookingRequests() {
                                 </div>
                             )}
 
-                            {selectedBooking.payment_status?.toLowerCase() === 'paid' ? (
+                            {selectedBooking.booking_status === 'confirmed' || selectedBooking.booking_status === 'completed' ? (
                                 <div className="mb-8 p-6 bg-pink/5 rounded-2xl border border-pink/10">
                                     <p className="text-[10px] text-gray-400 font-bold uppercase tracking-wider mb-3">Customer Contact</p>
                                     <div className="space-y-3">
@@ -510,7 +518,7 @@ export default function BookingRequests() {
                                     <p className="text-[10px] text-gray-400 font-bold uppercase tracking-wider mb-3">Customer Contact</p>
                                     <div className="flex items-center gap-3 text-gray-400">
                                         <AlertCircle size={16} />
-                                        <p className="text-xs font-medium">Contact details will be visible once the customer finished the advance payment.</p>
+                                        <p className="text-xs font-medium">Contact details will be available once you accept this request.</p>
                                     </div>
                                 </div>
                             )}
@@ -557,6 +565,14 @@ export default function BookingRequests() {
                                             {actionLoading === selectedBooking.id ? 'Declining...' : 'Decline Request'}
                                         </button>
                                     </>
+                                )}
+                                {selectedBooking.booking_status === "confirmed" && (
+                                    <button
+                                        onClick={() => setChatBooking({ id: selectedBooking.id, name: selectedBooking.customer_name, avatar: selectedBooking.customer_avatar ?? null })}
+                                        className="flex-1 px-6 py-4 border border-pink text-pink rounded-2xl font-bold text-sm hover:bg-pink/5 transition-colors"
+                                    >
+                                        Chat with Customer
+                                    </button>
                                 )}
                                 {selectedBooking.booking_status === "confirmed" && (
                                     <button
@@ -868,6 +884,14 @@ export default function BookingRequests() {
                                                             )}
                                                             {booking.booking_status === "confirmed" && (
                                                                 <button
+                                                                    onClick={() => setChatBooking({ id: booking.id, name: booking.customer_name, avatar: booking.customer_avatar ?? null })}
+                                                                    className="px-6 py-2.5 border border-pink text-pink rounded-xl text-xs font-bold hover:bg-pink/5 transition-colors"
+                                                                >
+                                                                    Chat
+                                                                </button>
+                                                            )}
+                                                            {booking.booking_status === "confirmed" && (
+                                                                <button
                                                                     onClick={() => updateStatus(booking.id, "completed")}
                                                                     disabled={actionLoading === booking.id}
                                                                     className="btn-pink px-6 py-2.5 rounded-xl text-xs font-bold flex items-center gap-2"
@@ -888,6 +912,14 @@ export default function BookingRequests() {
                     </main>
                 </div>
             </div>
+            {chatBooking && (
+                <ChatModal
+                    bookingId={chatBooking.id}
+                    otherName={chatBooking.name}
+                    otherAvatar={chatBooking.avatar}
+                    onClose={() => setChatBooking(null)}
+                />
+            )}
         </div>
     );
 }

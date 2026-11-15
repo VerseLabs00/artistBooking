@@ -86,6 +86,8 @@ export default function LoginPage() {
                     navigate('/verification', { state: resumeState })
                 } else if (!status.talent_done) {
                     navigate('/talent', { state: resumeState })
+                } else if (!status.payment_done) {
+                    navigate('/payment', { state: resumeState })
                 } else {
                     navigate('/artistHome')
                 }

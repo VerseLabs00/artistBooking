@@ -16,10 +16,6 @@ export const updateBookingStatusApi = (id, status) =>
 export const deleteBookingApi = (id) =>
   api.delete(`/admin/bookings/${id}`)
 
-// GET /api/admin/due-payments
+// GET /api/admin/due-payments  (artists who still owe their registration fee)
 export const getDuePaymentsApi = (params = {}) =>
   api.get('/admin/due-payments', { params })
-
-// POST /api/admin/due-payments/:id/mark-sent
-export const markAdvanceSentApi = (id) =>
-  api.post(`/admin/due-payments/${id}/mark-sent`)
