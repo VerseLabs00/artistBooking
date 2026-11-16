@@ -2,21 +2,35 @@ import axios from 'axios'
 
 // Works for both the artist app (VITE_API_BASE_URL) and the customer app (VITE_API_URL).
 const baseURL =
-  import.meta.env.VITE_API_URL ??
-  import.meta.env.VITE_API_BASE_URL ??
-  'http://localhost:8000/api'
+    import.meta.env.VITE_API_URL ??
+    import.meta.env.VITE_API_BASE_URL ??
+    'http://localhost:8000/api'
 
 const chatApi = axios.create({
   baseURL,
   headers: { 'Content-Type': 'application/json', Accept: 'application/json' },
 })
 
-chatApi.interceptors.request.use((config) => {
-  // artist app stores "access_token", customer app stores "auth_token"
-  const token = localStorage.getItem('access_token') || localStorage.getItem('auth_token')
-  if (token) config.headers.Authorization = `Bearer ${token}`
-  return config
-})
+/** Which side of the platform is using the chat. */
+export type ChatAuthRole = 'customer' | 'artist'
+
+/**
+ * Both apps share one origin, so localStorage can hold BOTH logins at once:
+ *   artist app   -> "access_token" + "user"
+ *   customer app -> "auth_token"   + "auth_user"
+ * When the role is known we use that role's own token. Without a role we fall
+ * back to the old behaviour (artist token first).
+ */
+function getToken(role?: ChatAuthRole): string | null {
+  if (role === 'artist') return localStorage.getItem('access_token')
+  if (role === 'customer') return localStorage.getItem('auth_token')
+  return localStorage.getItem('access_token') || localStorage.getItem('auth_token')
+}
+
+function authHeaders(role?: ChatAuthRole): Record<string, string> {
+  const token = getToken(role)
+  return token ? { Authorization: `Bearer ${token}` } : {}
+}
 
 export interface ChatUser {
   id: string
@@ -47,33 +61,52 @@ export interface Conversation {
   unread_count: number
 }
 
-export const getConversations = (): Promise<Conversation[]> =>
-  chatApi.get('/chat/conversations').then(r => r.data.data ?? [])
+export const getConversations = (role?: ChatAuthRole): Promise<Conversation[]> =>
+    chatApi
+        .get('/chat/conversations', { headers: authHeaders(role) })
+        .then(r => r.data.data ?? [])
 
-export const getMessages = (bookingId: string): Promise<ChatMessage[]> =>
-  chatApi.get(`/chat/${encodeURIComponent(bookingId)}/messages`).then(r => r.data.data ?? [])
+export const getMessages = (bookingId: string, role?: ChatAuthRole): Promise<ChatMessage[]> =>
+    chatApi
+        .get(`/chat/${encodeURIComponent(bookingId)}/messages`, { headers: authHeaders(role) })
+        .then(r => r.data.data ?? [])
 
-export const sendMessage = (bookingId: string, body: string): Promise<ChatMessage> =>
-  chatApi.post(`/chat/${encodeURIComponent(bookingId)}/messages`, { body }).then(r => r.data.message)
+export const sendMessage = (
+    bookingId: string,
+    body: string,
+    role?: ChatAuthRole,
+): Promise<ChatMessage> =>
+    chatApi
+        .post(`/chat/${encodeURIComponent(bookingId)}/messages`, { body }, { headers: authHeaders(role) })
+        .then(r => r.data.message)
 
-export const markConversationRead = (bookingId: string): Promise<void> =>
-  chatApi.put(`/chat/${encodeURIComponent(bookingId)}/read`).then(() => {})
+export const markConversationRead = (bookingId: string, role?: ChatAuthRole): Promise<void> =>
+    chatApi
+        .put(`/chat/${encodeURIComponent(bookingId)}/read`, undefined, { headers: authHeaders(role) })
+        .then(() => {})
 
 /** Total unread messages across every conversation (for the navbar badge). */
-export async function getUnreadCount(): Promise<number> {
+export async function getUnreadCount(role?: ChatAuthRole): Promise<number> {
   try {
-    const list = await getConversations()
+    const list = await getConversations(role)
     return list.reduce((sum, c) => sum + (c.unread_count || 0), 0)
   } catch {
     return 0
   }
 }
 
-// Returns the id of whichever user is currently signed in (artist or customer).
-export function getCurrentUserId(): string | null {
+// Returns the id of the signed-in user for the given role (artist or customer).
+export function getCurrentUserId(role?: ChatAuthRole): string | null {
+  const keys =
+      role === 'artist' ? ['user'] : role === 'customer' ? ['auth_user'] : ['user', 'auth_user']
   try {
-    const raw = localStorage.getItem('user') || localStorage.getItem('auth_user')
-    if (raw) return JSON.parse(raw).id ?? null
+    for (const key of keys) {
+      const raw = localStorage.getItem(key)
+      if (raw) {
+        const id = JSON.parse(raw).id
+        if (id != null) return String(id)
+      }
+    }
   } catch {
     /* ignore */
   }
@@ -83,9 +116,7 @@ export function getCurrentUserId(): string | null {
 /**
  * Whether a message belongs to the signed-in user.
  *
- * Prefer the API's `mine` flag: both apps share one origin, so localStorage
- * holds both `user` (artist) and `auth_user` (customer) and guessing from it
- * puts every bubble on the wrong side.
+ * Prefer the API's `mine` flag: the server knows who is authenticated.
  */
 export function isMine(message: ChatMessage, currentUserId: string | null): boolean {
   if (typeof message.mine === 'boolean') return message.mine
