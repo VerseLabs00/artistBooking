@@ -19,7 +19,8 @@ import {
   CreditCard,
   Camera,
   MessageCircle,
-  MessagesSquare
+  MessagesSquare,
+  Bell
 } from 'lucide-react'
 import { getBookings, getBooking, cancelBooking } from '../services/bookingService'
 import ChatDrawer from '../components/chat/ChatDrawer'
@@ -408,7 +409,7 @@ export default function CustomerAccount() {
             title="Messages"
             aria-label="Open messages"
           >
-            <MessagesSquare size={20} />
+            <MessageCircle size={20} />
             {unreadChats > 0 && (
               <span className="absolute -top-1 -right-1 bg-[#7C3AED] text-white text-[9px] font-bold rounded-full min-w-[16px] h-4 px-1 flex items-center justify-center">
                 {unreadChats > 9 ? '9+' : unreadChats}
@@ -419,7 +420,7 @@ export default function CustomerAccount() {
             onClick={() => setNotificationsModalOpen(true)}
             className="relative text-gray-600 hover:text-pink transition-colors"
           >
-            <MessageCircle size={20} />
+            <Bell size={20} />
             {activeNotificationsCount > 0 && (
               <span className="absolute -top-1 -right-1 bg-pink text-white text-[9px] font-bold rounded-full w-4 h-4 flex items-center justify-center">
                 {activeNotificationsCount}
