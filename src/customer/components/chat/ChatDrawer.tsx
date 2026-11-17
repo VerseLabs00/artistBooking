@@ -35,7 +35,7 @@ export default function ChatDrawer({ open, onClose, role = 'customer' }: ChatDra
     Promise.resolve()
       .then(() => {
         if (!cancelled) setLoading(true)
-        return getConversations()
+        return getConversations(role)
       })
       .then(list => {
         if (cancelled) return
@@ -50,7 +50,7 @@ export default function ChatDrawer({ open, onClose, role = 'customer' }: ChatDra
       })
 
     return () => { cancelled = true }
-  }, [open])
+  }, [open, role])
 
   if (!open) return null
 
@@ -116,10 +116,21 @@ export default function ChatDrawer({ open, onClose, role = 'customer' }: ChatDra
             filtered.map(c => {
               const name = c.other_user?.name || 'Conversation'
               const last = c.last_message || ''
+              const handleClick = () => {
+                setActive(c)
+                // Immediately clear unread count locally when opening the chat
+                setConversations(prev =>
+                  prev.map(conv =>
+                    conv.booking_id === c.booking_id
+                      ? { ...conv, unread_count: 0 }
+                      : conv
+                  )
+                )
+              }
               return (
                 <button
                   key={c.booking_id}
-                  onClick={() => setActive(c)}
+                  onClick={handleClick}
                   className="w-full flex items-center gap-3 px-4 py-3 hover:bg-gray-50 transition-colors text-left border-b border-gray-50"
                 >
                   {c.other_user?.avatar_url ? (

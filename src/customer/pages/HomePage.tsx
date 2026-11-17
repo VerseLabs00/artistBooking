@@ -267,7 +267,7 @@ export default function HomePage() {
 
     useEffect(() => {
         const refresh = () => {
-            getUnreadCount().then(setUnreadChats).catch(() => {});
+            getUnreadCount('customer').then(setUnreadChats).catch(() => {});
         };
         refresh();
         const interval = setInterval(refresh, 15000);

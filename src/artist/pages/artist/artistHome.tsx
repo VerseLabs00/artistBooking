@@ -353,7 +353,7 @@ export default function ArtistHome() {
         fetchNewBookingCount();
 
         const refreshChats = () => {
-            getUnreadCount().then(setUnreadChats).catch(() => {});
+            getUnreadCount('artist').then(setUnreadChats).catch(() => {});
         };
         refreshChats();
         const chatInterval = setInterval(refreshChats, 15000);
@@ -742,7 +742,7 @@ export default function ArtistHome() {
                         <div className="relative">
                             <div
                                 onClick={() => navigate("/account")}
-                                className="w-9 h-9 sm:w-10 sm:h-10 rounded-full border-2 border-gray-100 overflow-hidden cursor-pointer hover:border-[#E8194B] transition-all bg-gray-200 flex items-center justify-center"
+                                className="w-9 h-9 sm:w-10 sm:h-10 rounded-full border-2 border-gray-100 overflow-hidden cursor-pointer hover:border-[#E8194B] transition-all bg-gray-200 flex items-center justify-center relative"
                                 title="My Account"
                             >
                                 {profile?.avatar_url ? (

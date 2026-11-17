@@ -17,7 +17,7 @@ export default function Header() {
     let cancelled = false
 
     const refresh = () => {
-      getUnreadCount().then(n => { if (!cancelled) setUnread(n) })
+      getUnreadCount('customer').then(n => { if (!cancelled) setUnread(n) })
     }
 
     refresh()
@@ -41,11 +41,6 @@ export default function Header() {
             aria-label="Open messages"
           >
             <MessageCircle className="w-5 h-5" />
-            {unread > 0 && (
-              <span className="absolute -top-1.5 -right-1.5 min-w-[16px] h-[16px] px-1 rounded-full bg-[#7C3AED] text-white text-[10px] font-bold flex items-center justify-center border-2 border-white">
-                {unread > 9 ? '9+' : unread}
-              </span>
-            )}
           </button>
           {/* Settings */}
           <button className="text-gray-500 hover:text-gray-800 transition-colors">
@@ -65,13 +60,18 @@ export default function Header() {
           <div className="relative">
             <button
               onClick={() => setShowDropdown(!showDropdown)}
-              className="w-8 h-8 rounded-full overflow-hidden ring-2 ring-gray-200 hover:ring-gray-400 transition-all"
+              className="w-8 h-8 rounded-full overflow-hidden ring-2 ring-gray-200 hover:ring-gray-400 transition-all relative"
             >
               <img
                 src={(user as { avatar_url?: string } | null)?.avatar_url || "/person.png"}
                 alt="Profile"
                 className="w-full h-full object-cover"
               />
+              {unread > 0 && (
+                <span className="absolute -top-1 -right-1 min-w-[16px] h-[16px] px-1 rounded-full bg-[#7C3AED] text-white text-[10px] font-bold flex items-center justify-center border-2 border-white">
+                  {unread > 9 ? '9+' : unread}
+                </span>
+              )}
             </button>
             {showDropdown && (
               <>

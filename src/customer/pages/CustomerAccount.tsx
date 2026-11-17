@@ -98,7 +98,7 @@ export default function CustomerAccount() {
     fetchFavorites()
 
     const refreshChats = () => {
-      getUnreadCount().then(setUnreadChats).catch(() => {})
+      getUnreadCount('customer').then(setUnreadChats).catch(() => {})
     }
     refreshChats()
     const interval = setInterval(refreshChats, 15000)
