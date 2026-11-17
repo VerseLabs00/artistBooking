@@ -95,6 +95,14 @@ export async function getUnreadCount(role?: ChatAuthRole): Promise<number> {
   }
 }
 
+/** Event fired when the unread total may have changed (a chat was read or a message sent). */
+export const CHAT_UNREAD_EVENT = 'chat-unread-changed'
+
+/** Tell every navbar badge to re-fetch the unread total immediately. */
+export function notifyUnreadChanged(): void {
+  window.dispatchEvent(new Event(CHAT_UNREAD_EVENT))
+}
+
 // Returns the id of the signed-in user for the given role (artist or customer).
 export function getCurrentUserId(role?: ChatAuthRole): string | null {
   const keys =

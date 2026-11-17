@@ -13,7 +13,7 @@ import {
 import ArtistProfileLanding from "../../../customer/pages/ArtistProfileLanding";
 import Footer from "../../../customer/components/Footer.tsx";
 import ChatDrawer from "../../../customer/components/chat/ChatDrawer";
-import { getUnreadCount } from "../../../services/chatService";
+import { getUnreadCount, CHAT_UNREAD_EVENT } from "../../../services/chatService";
 
 // ─── TYPES ───────────────────────────────────────────────────────────────────
 interface Artist {
@@ -356,6 +356,7 @@ export default function ArtistHome() {
             getUnreadCount('artist').then(setUnreadChats).catch(() => {});
         };
         refreshChats();
+        window.addEventListener(CHAT_UNREAD_EVENT, refreshChats);
         const chatInterval = setInterval(refreshChats, 15000);
 
         const handleStatusUpdate = () => {
@@ -402,6 +403,7 @@ export default function ArtistHome() {
 
         return () => {
             window.removeEventListener('booking_status_updated', handleStatusUpdate);
+            window.removeEventListener(CHAT_UNREAD_EVENT, refreshChats);
             clearInterval(chatInterval);
         };
     }, []);
