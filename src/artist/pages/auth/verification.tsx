@@ -221,6 +221,10 @@ const Verification: React.FC = () => {
                                 <div className="w-5 h-5 rounded-full border flex items-center justify-center text-xs">3</div>
                                 Talent Show Case
                             </div>
+                            <div className="flex items-center gap-2 text-gray-400 font-medium">
+                                <div className="w-5 h-5 rounded-full border flex items-center justify-center text-xs">4</div>
+                                Registration Fee
+                            </div>
                         </div>
 
                         <h2 className="text-xl font-semibold mb-2">Upload your document</h2>
@@ -354,7 +358,7 @@ const Verification: React.FC = () => {
 
                         <div className="flex flex-col sm:flex-row gap-4 justify-between items-start sm:items-center pb-6 md:pb-0">
                             <div>
-                                <p className="text-sm font-medium">Step 2 of 3</p>
+                                <p className="text-sm font-medium">Step 2 of 4</p>
                                 <p className="text-xs text-gray-500">All documents are encrypted & private</p>
                             </div>
                             <button onClick={handleContinue} disabled={loading}

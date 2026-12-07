@@ -870,7 +870,6 @@ if (!selectedStar) return;
                     artistProfileId={artist.id}
                     artistName={artist.stage_name}
                     fullPrice={artist.full_price ?? 0}
-                    advance={artist.advance ?? 0}
                     onClose={() => setShowBooking(false)}
                 />
             )}

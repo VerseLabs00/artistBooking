@@ -7,6 +7,7 @@ import bookingsReducer from '../features/bookings/bookingsSlice'
 import settingsReducer from '../features/settings/settingsSlice'
 import notificationsReducer from '../features/notifications/notificationsSlice'
 import dashboardReducer from '../features/dashboard/dashboardSlice'
+import artistPaymentsReducer from '../features/artistPayments/artistPaymentsSlice'
 
 export const store = configureStore({
   reducer: {
@@ -18,5 +19,6 @@ export const store = configureStore({
     settings: settingsReducer,
     notifications: notificationsReducer,
     dashboard: dashboardReducer,
+    artistPayments: artistPaymentsReducer,
   },
 })

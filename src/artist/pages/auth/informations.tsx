@@ -173,6 +173,10 @@ const Information: React.FC = () => {
                                 <div className="w-5 h-5 rounded-full border flex items-center justify-center text-xs">3</div>
                                 Talent Show Case
                             </div>
+                            <div className="flex items-center gap-2 text-gray-400">
+                                <div className="w-5 h-5 rounded-full border flex items-center justify-center text-xs">4</div>
+                                Registration Fee
+                            </div>
                         </div>
 
                         {resuming && (
@@ -264,7 +268,7 @@ const Information: React.FC = () => {
 
                         <div className="flex flex-col sm:flex-row sm:justify-between sm:items-center gap-4 mt-10">
                             <div>
-                                <p className="text-sm font-medium">Step 1 of 3</p>
+                                <p className="text-sm font-medium">Step 1 of 4</p>
                                 <p className="text-xs text-gray-500">Fill in your basic details to continue</p>
                             </div>
                             <button onClick={handleContinue} disabled={loading}

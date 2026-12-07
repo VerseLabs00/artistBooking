@@ -17,33 +17,21 @@ import {
   Loader2,
   X,
   CreditCard,
-  FileText,
   Camera,
-  MessageCircle
+  MessageCircle,
+  MessagesSquare,
+  Bell
 } from 'lucide-react'
-import { getBookings, getBooking, cancelBooking, retryBookingPayment } from '../services/bookingService'
+import { getBookings, getBooking, cancelBooking } from '../services/bookingService'
+import ChatDrawer from '../components/chat/ChatDrawer'
+import { getUnreadCount } from '../../services/chatService'
 import { toggleFavorite, getFavorites } from '../services/favoriteService'
+import type { FavoriteArtist } from '../services/favoriteService'
 import type { BookingSummary } from '../services/bookingService'
 import { useAuth } from '../context/AuthContext'
 import Footer from '../components/Footer'
 import api from '../lib/api'
-
-// Submits a hidden form to PayHere checkout (same pattern as BookingModal)
-function submitToPayHere(payhere: Record<string, string>) {
-  const form = document.createElement('form')
-  form.method = 'POST'
-  form.action = payhere.checkout_url
-  Object.entries(payhere).forEach(([key, value]) => {
-    if (key === 'checkout_url') return
-    const input = document.createElement('input')
-    input.type = 'hidden'
-    input.name = key
-    input.value = String(value)
-    form.appendChild(input)
-  })
-  document.body.appendChild(form)
-  form.submit()
-}
+import ChatModal from '../components/chat/ChatModal'
 
 // --- Extended Booking Type for UI ---
 interface DetailedBooking extends BookingSummary {
@@ -88,6 +76,8 @@ export default function CustomerAccount() {
   const [uploading, setUploading] = useState(false)
   const [favoritesModalOpen, setFavoritesModalOpen] = useState(false)
   const [notificationsModalOpen, setNotificationsModalOpen] = useState(false)
+  const [chatOpen, setChatOpen] = useState(false)
+  const [unreadChats, setUnreadChats] = useState(0)
   const [readNotifications, setReadNotifications] = useState<string[]>(() => {
     try {
       const saved = localStorage.getItem('readNotifications')
@@ -96,17 +86,24 @@ export default function CustomerAccount() {
       return []
     }
   })
-  const [customerFavorites, setCustomerFavorites] = useState<Array<{ id: string; name: string; category: string; location: string; avatar_url: string }>>([])
+  const [customerFavorites, setCustomerFavorites] = useState<FavoriteArtist[]>([])
   const [favoritesCount, setFavoritesCount] = useState(0)
   
   // Details Modal State
   const [selectedBooking, setSelectedBooking] = useState<DetailedBooking | null>(null)
   const [detailsLoading, setDetailsLoading] = useState<string | null>(null)
-  const [retryingPayment, setRetryingPayment] = useState(false)
+  const [chatBooking, setChatBooking] = useState<{ id: string; name: string; avatar: string } | null>(null)
 
   useEffect(() => {
     fetchBookings()
     fetchFavorites()
+
+    const refreshChats = () => {
+      getUnreadCount('customer').then(setUnreadChats).catch(() => {})
+    }
+    refreshChats()
+    const interval = setInterval(refreshChats, 15000)
+    return () => clearInterval(interval)
   }, [])
 
   const fetchFavorites = async () => {
@@ -206,18 +203,6 @@ export default function CustomerAccount() {
     }
   }
 
-  const handleRetryPayment = async (id: string) => {
-    setRetryingPayment(true)
-    try {
-      const data = await retryBookingPayment(id)
-      submitToPayHere(data.payhere as unknown as Record<string, string>)
-      setRetryingPayment(false)
-    } catch (err: any) {
-      alert(err?.response?.data?.message || 'Failed to retry payment. Please try again.')
-      setRetryingPayment(false)
-    }
-  }
-
   const handleLogout = async () => {
     await logout()
     navigate('/')
@@ -236,19 +221,15 @@ export default function CustomerAccount() {
     }
   }
 
-  const getStatusMessage = (status: string, paymentStatus?: string, balanceDue?: number) => {
-    if (status?.toLowerCase() === 'confirmed' && paymentStatus === 'paid') {
-      const due = typeof balanceDue === 'number' && balanceDue > 0
-        ? ` Your due balance of Rs. ${balanceDue.toLocaleString()} must be paid at the event.`
-        : ''
-      return `✓ Advance payment successful!${due}`
-    }
+  const getStatusMessage = (status: string) => {
     switch (status?.toLowerCase()) {
-      case 'awaiting_confirmation': return 'Waiting for the artist to accept your request.'
-      case 'confirmed': return 'Artist accepted! Complete your advance payment to lock the booking.'
+      case 'awaiting_confirmation':
+      case 'pending':
+      case 'pending_payment':
+        return 'Waiting for the artist to accept your request.'
+      case 'confirmed': return 'Artist accepted! You can now chat with the artist.'
       case 'rejected': return 'The artist has declined this request. You can browse other artists.'
       case 'cancelled': return 'This booking has been cancelled.'
-      case 'pending_payment': return 'Payment is pending. Please complete the advance payment.'
       case 'completed': return 'This event has been successfully completed.'
       default: return 'Your request is being processed.'
     }
@@ -335,79 +316,57 @@ export default function CustomerAccount() {
 
                 <div className="bg-gray-50 rounded-2xl p-6 mb-8 space-y-4">
                   <div className={`rounded-xl p-4 border flex items-center gap-3 mb-2 ${
-                    selectedBooking.booking_status === 'confirmed' && selectedBooking.payment_status === 'paid'
+                    selectedBooking.booking_status === 'confirmed'
                       ? 'bg-green-50 border-green-200'
-                      : selectedBooking.booking_status === 'confirmed'
-                        ? 'bg-blue-50 border-blue-200'
-                        : selectedBooking.booking_status === 'awaiting_confirmation'
-                          ? 'bg-amber-50 border-amber-300'
-                          : selectedBooking.booking_status === 'rejected' || selectedBooking.booking_status === 'cancelled'
-                            ? 'bg-red-50 border-red-200'
-                            : 'bg-pink/5 border-pink/10'
+                      : selectedBooking.booking_status === 'awaiting_confirmation'
+                        ? 'bg-amber-50 border-amber-300'
+                        : selectedBooking.booking_status === 'rejected' || selectedBooking.booking_status === 'cancelled'
+                          ? 'bg-red-50 border-red-200'
+                          : 'bg-pink/5 border-pink/10'
                   }`}>
-                    {selectedBooking.booking_status === 'confirmed' && selectedBooking.payment_status === 'paid'
+                    {selectedBooking.booking_status === 'confirmed'
                       ? <CheckCircle size={18} className="text-green-600 flex-shrink-0" />
-                      : selectedBooking.booking_status === 'confirmed'
-                        ? <CreditCard size={18} className="text-blue-600 flex-shrink-0" />
-                        : selectedBooking.booking_status === 'awaiting_confirmation'
+                      : selectedBooking.booking_status === 'awaiting_confirmation'
                           ? <AlertCircle size={18} className="text-amber-500 flex-shrink-0" />
                           : selectedBooking.booking_status === 'rejected' || selectedBooking.booking_status === 'cancelled'
                             ? <XCircle size={18} className="text-red-500 flex-shrink-0" />
                             : <AlertCircle size={18} className="text-pink flex-shrink-0" />
                     }
                     <p className={`text-xs font-bold ${
-                      selectedBooking.booking_status === 'confirmed' && selectedBooking.payment_status === 'paid'
+                      selectedBooking.booking_status === 'confirmed'
                         ? 'text-green-700'
-                        : selectedBooking.booking_status === 'confirmed'
-                          ? 'text-blue-700'
-                          : selectedBooking.booking_status === 'awaiting_confirmation'
-                            ? 'text-amber-700'
-                            : selectedBooking.booking_status === 'rejected' || selectedBooking.booking_status === 'cancelled'
-                              ? 'text-red-700'
-                              : 'text-gray-700'
+                        : selectedBooking.booking_status === 'awaiting_confirmation'
+                          ? 'text-amber-700'
+                          : selectedBooking.booking_status === 'rejected' || selectedBooking.booking_status === 'cancelled'
+                            ? 'text-red-700'
+                            : 'text-gray-700'
                     }`}>
-                      {getStatusMessage(selectedBooking.booking_status, selectedBooking.payment_status, (selectedBooking.agreed_price || 0) - (selectedBooking.advance_amount || 0))}
+                      {getStatusMessage(selectedBooking.booking_status)}
                     </p>
                   </div>
                   <div className="flex items-center justify-between">
                     <div className="flex items-center gap-2 text-gray-500">
                       <CreditCard size={16} />
-                      <span className="text-xs font-bold uppercase tracking-wider">Total Price</span>
+                      <span className="text-xs font-bold uppercase tracking-wider">Agreed Price</span>
                     </div>
                     <span className="text-lg font-black text-gray-900">Rs. {selectedBooking.agreed_price.toLocaleString()}</span>
                   </div>
-                  <div className="flex items-center justify-between">
-                    <div className="flex items-center gap-2 text-gray-500">
-                      <FileText size={16} />
-                      <span className="text-xs font-bold uppercase tracking-wider">Advance</span>
-                    </div>
-                    <span className="text-sm font-bold text-gray-900">Rs. {selectedBooking.advance_amount.toLocaleString()}</span>
-                  </div>
-                  <div className="flex items-center justify-between pt-2 border-t border-gray-200">
-                    <div className="flex items-center gap-2 text-pink">
-                      <CreditCard size={16} />
-                      <span className="text-xs font-bold uppercase tracking-wider">Now to Pay</span>
-                    </div>
-                    <span className="text-lg font-black text-pink">Rs. {(selectedBooking.total_payment || selectedBooking.agreed_price).toLocaleString()}</span>
-                  </div>
+                  <p className="text-[11px] text-gray-400 -mt-1">
+                    You are not charged online — settle the fee directly with the artist.
+                  </p>
                 </div>
 
                 <div className="flex gap-3">
-                  {(selectedBooking.booking_status === 'confirmed' && selectedBooking.payment_status !== 'paid') && (
+                  {selectedBooking.booking_status === 'confirmed' && (
                     <button
-                      onClick={() => !retryingPayment && handleRetryPayment(selectedBooking.id)}
-                      disabled={retryingPayment}
-                      className="flex-1 btn-pink px-6 py-4 rounded-2xl font-bold text-sm flex items-center justify-center gap-2 disabled:opacity-60"
+                      onClick={() => setChatBooking({ id: selectedBooking.id, name: selectedBooking.artist_name, avatar: selectedBooking.artist_image })}
+                      className="flex-1 btn-pink px-6 py-4 rounded-2xl font-bold text-sm flex items-center justify-center gap-2"
                     >
-                      {retryingPayment ? (
-                        <><Loader2 size={16} className="animate-spin" /> Redirecting...</>
-                      ) : (
-                        <><CreditCard size={16} /> Complete Payment</>
-                      )}
+                      <MessageCircle size={16} /> Chat with Artist
                     </button>
                   )}
-                  {(selectedBooking.booking_status === 'awaiting_confirmation' || selectedBooking.booking_status === 'pending_payment') && (
-                    <button 
+                  {(selectedBooking.booking_status === 'awaiting_confirmation' || selectedBooking.booking_status === 'pending_payment' || selectedBooking.booking_status === 'confirmed') && (
+                    <button
                       onClick={() => handleCancelBooking(selectedBooking.id)}
                       disabled={cancellingId === selectedBooking.id}
                       className="flex-1 px-6 py-4 border border-red-200 text-red-500 rounded-2xl font-bold text-sm hover:bg-red-50 transition-colors disabled:opacity-50"
@@ -415,7 +374,7 @@ export default function CustomerAccount() {
                       {cancellingId === selectedBooking.id ? 'Processing...' : 'Cancel Booking'}
                     </button>
                   )}
-                  <button 
+                  <button
                     onClick={() => setSelectedBooking(null)}
                     className="flex-1 bg-gray-900 text-white rounded-2xl font-bold text-sm hover:bg-black transition-colors px-6 py-4"
                   >
@@ -428,17 +387,40 @@ export default function CustomerAccount() {
         </div>
       )}
 
+      {chatBooking && (
+        <ChatModal
+          bookingId={chatBooking.id}
+          otherName={chatBooking.name}
+          otherAvatar={chatBooking.avatar}
+          onClose={() => setChatBooking(null)}
+        />
+      )}
+
       {/* NAVBAR */}
       <nav className="w-full flex items-center justify-between px-4 sm:px-6 md:px-12 py-3 sm:py-4 bg-white border-b border-gray-100 sticky top-0 z-50">
         <Link to="/home" className="flex items-center shrink-0" onClick={() => window.scrollTo({ top: 0, behavior: 'smooth' })}>
           <img src="/assets/logo/logo-navbar-light@3x.png" alt="Perfoma" className="h-8 sm:h-10 w-auto object-contain" />
         </Link>
         <div className="flex items-center gap-2 sm:gap-4">
+          {/* Chats */}
+          <button
+            onClick={() => setChatOpen(true)}
+            className="relative text-gray-600 hover:text-[#7C3AED] transition-colors"
+            title="Messages"
+            aria-label="Open messages"
+          >
+            <MessageCircle size={20} />
+            {unreadChats > 0 && (
+              <span className="absolute -top-1 -right-1 bg-[#7C3AED] text-white text-[9px] font-bold rounded-full min-w-[16px] h-4 px-1 flex items-center justify-center">
+                {unreadChats > 9 ? '9+' : unreadChats}
+              </span>
+            )}
+          </button>
           <button
             onClick={() => setNotificationsModalOpen(true)}
             className="relative text-gray-600 hover:text-pink transition-colors"
           >
-            <MessageCircle size={20} />
+            <Bell size={20} />
             {activeNotificationsCount > 0 && (
               <span className="absolute -top-1 -right-1 bg-pink text-white text-[9px] font-bold rounded-full w-4 h-4 flex items-center justify-center">
                 {activeNotificationsCount}
@@ -603,15 +585,15 @@ export default function CustomerAccount() {
                               <span className={`px-3 py-1 rounded-full text-[10px] font-bold uppercase border ${getStatusColor(booking.booking_status)}`}>
                                 {booking.booking_status}
                               </span>
-                              <span className="text-xs font-bold text-gray-900">Rs. {(booking.total_payment || booking.agreed_price).toLocaleString()}</span>
-                              {booking.booking_status === 'confirmed' && booking.payment_status === 'paid' && (
+                              <span className="text-xs font-bold text-gray-900">Rs. {booking.agreed_price.toLocaleString()}</span>
+                              {booking.booking_status === 'confirmed' && (
                                 <span className="px-2 py-0.5 rounded-full text-[10px] font-bold bg-green-50 text-green-700 border border-green-200">
-                                  ✓ Advance Paid
+                                  ✓ Accepted
                                 </span>
                               )}
                             </div>
-                            <p className={`text-[10px] font-bold mt-2 ${booking.booking_status === 'confirmed' && booking.payment_status === 'paid' ? 'text-green-600' : 'text-pink animate-pulse'}`}>
-                              {getStatusMessage(booking.booking_status, booking.payment_status, (booking.agreed_price || 0) - (booking.advance_amount || 0))}
+                            <p className={`text-[10px] font-bold mt-2 ${booking.booking_status === 'confirmed' ? 'text-green-600' : 'text-pink animate-pulse'}`}>
+                              {getStatusMessage(booking.booking_status)}
                             </p>
                           </div>
                           <div className="flex gap-2">
@@ -721,17 +703,25 @@ export default function CustomerAccount() {
                                 <AlertCircle size={16} />
                               </div>
                               <div>
-                                <p className="text-[10px] text-gray-400 font-bold uppercase">Payment</p>
-                                <p className="text-xs font-bold text-gray-900">{booking.payment_status}</p>
+                                <p className="text-[10px] text-gray-400 font-bold uppercase">Online Payment</p>
+                                <p className="text-xs font-bold text-gray-900">Not required</p>
                               </div>
                             </div>
                           </div>
 
                           <div className="flex items-center justify-end gap-3 mt-8 pt-6 border-t border-gray-50">
-                            <p className={`mr-auto text-[10px] font-bold ${booking.booking_status === 'confirmed' && booking.payment_status === 'paid' ? 'text-green-600' : 'text-pink animate-pulse'}`}>
-                              {getStatusMessage(booking.booking_status, booking.payment_status, (booking.agreed_price || 0) - (booking.advance_amount || 0))}
+                            <p className={`mr-auto text-[10px] font-bold ${booking.booking_status === 'confirmed' ? 'text-green-600' : 'text-pink animate-pulse'}`}>
+                              {getStatusMessage(booking.booking_status)}
                             </p>
-                            {booking.booking_status !== 'cancelled' && booking.booking_status !== 'completed' && !(booking.booking_status === 'confirmed' && booking.payment_status === 'paid') && (
+                            {booking.booking_status === 'confirmed' && (
+                              <button
+                                onClick={() => setChatBooking({ id: booking.id, name: booking.artist_name, avatar: booking.artist_image })}
+                                className="px-6 py-2.5 rounded-xl text-xs font-bold bg-pink text-white flex items-center gap-2"
+                              >
+                                <MessageCircle size={14} /> Chat
+                              </button>
+                            )}
+                            {booking.booking_status !== 'cancelled' && booking.booking_status !== 'completed' && (
                               <button 
                                 onClick={() => handleCancelBooking(booking.id)}
                                 disabled={cancellingId === booking.id}
@@ -841,8 +831,8 @@ export default function CustomerAccount() {
                         />
                         <div className="flex-1 min-w-0">
                           <p className={`text-sm font-bold text-gray-900 truncate ${!isRead ? 'text-gray-900' : 'text-gray-600'}`}>Booking with {booking.artist_name}</p>
-                          <p className={`text-xs mt-1 leading-relaxed ${!isRead && booking.booking_status === 'confirmed' && booking.payment_status === 'paid' ? 'text-green-600 font-semibold' : !isRead ? 'text-pink font-semibold' : 'text-gray-500'}`}>
-                            {getStatusMessage(booking.booking_status, booking.payment_status, (booking.agreed_price || 0) - (booking.advance_amount || 0))}
+                          <p className={`text-xs mt-1 leading-relaxed ${!isRead && booking.booking_status === 'confirmed' ? 'text-green-600 font-semibold' : !isRead ? 'text-pink font-semibold' : 'text-gray-500'}`}>
+                            {getStatusMessage(booking.booking_status)}
                           </p>
                           <p className="text-[10px] text-gray-400 mt-2 font-semibold uppercase">{booking.event_date}</p>
                         </div>
@@ -904,6 +894,9 @@ export default function CustomerAccount() {
           </div>
         </div>
       )}
+
+      {/* Chats */}
+      <ChatDrawer open={chatOpen} onClose={() => setChatOpen(false)} role="customer" />
     </div>
   )
 }

@@ -1,5 +1,6 @@
 import { useState, useEffect, useCallback, useRef } from "react";
 import {Link, useNavigate} from "react-router-dom";
+import { useOnboardingGuard } from "../../hooks/useOnboardingGuard";
 import api from "../../api/axios";
 import { getArtists, getCategories, getNearYou, getStats } from "../../../customer/services/discoveryService";
 import type { ArtistCard as DiscoveryArtist, ArtistSearchParams } from "../../../customer/services/discoveryService";
@@ -7,10 +8,12 @@ import {
     Search, MapPin, Calendar, DollarSign, Heart, CheckCircle,
     ArrowRight, ChevronRight, ChevronLeft, Star, Users, Zap, Shield, TrendingUp,
     Mic2, Music2, PersonStanding, Radio, Camera, Lightbulb, Globe,
-    Play, RefreshCw, GitCompare, BookOpen, X, Loader2, LogOut, Menu, User
+    Play, RefreshCw, GitCompare, BookOpen, X, Loader2, LogOut, Menu, User, MessageCircle
 } from "lucide-react";
 import ArtistProfileLanding from "../../../customer/pages/ArtistProfileLanding";
 import Footer from "../../../customer/components/Footer.tsx";
+import ChatDrawer from "../../../customer/components/chat/ChatDrawer";
+import { getUnreadCount } from "../../../services/chatService";
 
 // ─── TYPES ───────────────────────────────────────────────────────────────────
 interface Artist {
@@ -276,6 +279,7 @@ const ALL_CATEGORIES_DATA: CategoryData[] = [
 const PARTNER_LOGOS = ["TAJ", "Shangri-La", "Cinnamon", "Hilton", "MOVENPICK", "Liga Escapes", "atogals"];
 
 export default function ArtistHome() {
+    useOnboardingGuard();
     const navigate = useNavigate();
     const [profile, setProfile] = useState<Profile | null>(null);
     const [loadingProfile, setLoadingProfile] = useState(true);
@@ -306,6 +310,8 @@ export default function ArtistHome() {
     const [selectedArtistId, setSelectedArtistId] = useState<string | null>(null);
     const [isClosingProfile, setIsClosingProfile] = useState(false);
     const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
+    const [chatOpen, setChatOpen] = useState(false);
+    const [unreadChats, setUnreadChats] = useState(0);
     const popularArtistsRef = useRef<HTMLDivElement>(null);
 
     const fetchNewBookingCount = async () => {
@@ -345,6 +351,12 @@ export default function ArtistHome() {
         fetchProfile();
         fetchNotifications();
         fetchNewBookingCount();
+
+        const refreshChats = () => {
+            getUnreadCount('artist').then(setUnreadChats).catch(() => {});
+        };
+        refreshChats();
+        const chatInterval = setInterval(refreshChats, 15000);
 
         const handleStatusUpdate = () => {
             fetchNewBookingCount();
@@ -390,6 +402,7 @@ export default function ArtistHome() {
 
         return () => {
             window.removeEventListener('booking_status_updated', handleStatusUpdate);
+            clearInterval(chatInterval);
         };
     }, []);
 
@@ -712,10 +725,24 @@ export default function ArtistHome() {
                     </div>
 
                     <div className="flex items-center gap-2 sm:gap-4">
+                        {/* Chats */}
+                        <button
+                            onClick={() => setChatOpen(true)}
+                            className="relative p-2 text-gray-400 hover:text-[#E8194B] transition-colors"
+                            title="Messages"
+                            aria-label="Open messages"
+                        >
+                            <MessageCircle size={20} />
+                            {unreadChats > 0 && (
+                                <span className="absolute -top-0.5 -right-0.5 z-10 bg-[#E8194B] text-white text-[10px] font-black min-w-[18px] h-[18px] px-1 rounded-full flex items-center justify-center border-2 border-white">
+                                    {unreadChats > 9 ? '9+' : unreadChats}
+                                </span>
+                            )}
+                        </button>
                         <div className="relative">
                             <div
                                 onClick={() => navigate("/account")}
-                                className="w-9 h-9 sm:w-10 sm:h-10 rounded-full border-2 border-gray-100 overflow-hidden cursor-pointer hover:border-[#E8194B] transition-all bg-gray-200 flex items-center justify-center"
+                                className="w-9 h-9 sm:w-10 sm:h-10 rounded-full border-2 border-gray-100 overflow-hidden cursor-pointer hover:border-[#E8194B] transition-all bg-gray-200 flex items-center justify-center relative"
                                 title="My Account"
                             >
                                 {profile?.avatar_url ? (
@@ -1160,6 +1187,9 @@ export default function ArtistHome() {
                     onClose={handleDismissNotification}
                 />
             )}
+
+            {/* Chats */}
+            <ChatDrawer open={chatOpen} onClose={() => setChatOpen(false)} role="artist" />
         </div>
     );
 }

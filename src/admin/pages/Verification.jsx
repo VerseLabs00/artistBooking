@@ -109,6 +109,24 @@ function VerificationCard({ app }) {
             {app.isResubmitted && (
                 <span className="shrink-0 text-[10px] bg-purple-100 text-purple-700 font-bold px-2 py-0.5 rounded-full">Re-submitted</span>
             )}
+            {/* Registration fee — documents AND payment must both be right. */}
+            <span
+                className={`shrink-0 text-[10px] font-bold px-2 py-0.5 rounded-full flex items-center gap-1 ${
+                  app.paymentStatus === 'approved' || app.paymentStatus === 'paid'
+                    ? 'bg-green-100 text-green-700'
+                    : app.paymentStatus === 'rejected'
+                      ? 'bg-red-100 text-red-700'
+                      : 'bg-amber-100 text-amber-700'
+                }`}
+                title="Registration fee status"
+            >
+                {app.paymentStatus === 'approved' || app.paymentStatus === 'paid' ? '✓' : '⚠'} Fee{' '}
+                {app.paymentStatus === 'approved' ? 'approved'
+                  : app.paymentStatus === 'paid' ? 'paid'
+                  : app.paymentStatus === 'rejected' ? 'rejected'
+                  : app.paymentStatus === 'pending' ? 'pending'
+                  : 'unpaid'}
+            </span>
           </div>
           <div className="flex items-center gap-2 shrink-0 ml-3">
             <button onClick={() => dispatch(toggleExpand(app.id))} className="btn-secondary text-xs px-3 py-1.5 flex items-center gap-1">

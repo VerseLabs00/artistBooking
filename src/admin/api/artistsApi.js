@@ -12,6 +12,10 @@ export const getArtistApi = (id) =>
 export const verifyArtistApi = (id, status) =>
   api.put(`/admin/artists/${id}/verify`, { status })
 
+// POST /api/admin/artists/:id/approve-payment  (approve the registration fee)
+export const approveArtistPaymentForArtistApi = (id) =>
+  api.post(`/admin/artists/${id}/approve-payment`)
+
 // PUT /api/admin/artists/:id/toggle-onboard
 export const toggleOnboardApi = (id) =>
   api.put(`/admin/artists/${id}/toggle-onboard`)

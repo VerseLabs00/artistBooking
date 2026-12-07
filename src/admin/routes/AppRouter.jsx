@@ -12,6 +12,7 @@ import CustomerDetail from "../pages/CustomerDetail";
 import Bookings from "../pages/Bookings";
 import BookingDetail from "../pages/BookingDetail";
 import DuePayments from "../pages/DuePayments";
+import ArtistPayments from "../pages/ArtistPayments";
 import Settings from "../pages/Settings";
 
 export default function AdminRoutes() {
@@ -40,6 +41,7 @@ export default function AdminRoutes() {
         <Route path="bookings" element={<Bookings />} />
         <Route path="bookings/:id" element={<BookingDetail />} />
         <Route path="due-payments" element={<DuePayments />} />
+        <Route path="artist-payments" element={<ArtistPayments />} />
         <Route path="settings" element={<Settings />} />
       </Route>
       <Route path="*" element={<Navigate to="/admin" replace />} />
