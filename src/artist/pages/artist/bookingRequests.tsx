@@ -917,6 +917,7 @@ export default function BookingRequests() {
                     bookingId={chatBooking.id}
                     otherName={chatBooking.name}
                     otherAvatar={chatBooking.avatar}
+                    role="artist"
                     onClose={() => setChatBooking(null)}
                 />
             )}

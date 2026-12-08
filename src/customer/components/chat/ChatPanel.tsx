@@ -4,6 +4,7 @@ import {
   getMessages,
   sendMessage,
   markConversationRead,
+  notifyUnreadChanged,
   getCurrentUserId,
   isMine,
   type ChatMessage,
@@ -44,17 +45,34 @@ export default function ChatPanel({
   const currentUserId = getCurrentUserId(role)
   const scrollRef = useRef<HTMLDivElement>(null)
   const inputRef = useRef<HTMLInputElement>(null)
+  // Auto-scroll only when the user is already at the bottom, or right after
+  // sending. The conversation is polled every few seconds; without this the
+  // scroll-to-bottom effect would yank the user down while they read history.
+  const atBottomRef = useRef(true)
+  const forceScrollRef = useRef(true)
+  // Number of messages seen on the last load, used to detect new arrivals so
+  // they can be marked read and the navbar badge refreshed.
+  const lastCountRef = useRef(0)
 
   const load = () => {
     getMessages(bookingId, role)
-        .then(setMessages)
+        .then(msgs => {
+          const grew = msgs.length > lastCountRef.current
+          lastCountRef.current = msgs.length
+          setMessages(msgs)
+          if (grew) {
+            // New messages appeared while this chat is open — mark them read and
+            // refresh the navbar badge so it stops counting messages being read.
+            markConversationRead(bookingId, role).then(notifyUnreadChanged).catch(() => {})
+          }
+        })
         .catch(() => setError('Could not load this conversation.'))
         .finally(() => setLoading(false))
   }
 
   useEffect(() => {
+    lastCountRef.current = 0
     load()
-    markConversationRead(bookingId, role).catch(() => {})
     const interval = setInterval(load, 4000)
     return () => clearInterval(interval)
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -62,8 +80,19 @@ export default function ChatPanel({
 
   useEffect(() => {
     const el = scrollRef.current
-    if (el) el.scrollTop = el.scrollHeight
+    if (!el) return
+    if (forceScrollRef.current || atBottomRef.current) {
+      el.scrollTop = el.scrollHeight
+    }
+    forceScrollRef.current = false
   }, [messages])
+
+  const handleScroll = () => {
+    const el = scrollRef.current
+    if (!el) return
+    // "At bottom" when within ~80px of the end of the list.
+    atBottomRef.current = el.scrollHeight - el.scrollTop - el.clientHeight < 80
+  }
 
   const handleSend = async (e: React.FormEvent) => {
     e.preventDefault()
@@ -73,9 +102,10 @@ export default function ChatPanel({
     setError('')
     try {
       const message = await sendMessage(bookingId, body, role)
+      forceScrollRef.current = true
       setMessages(prev => [...prev, message])
       setInput('')
-      markConversationRead(bookingId, role).catch(() => {})
+      markConversationRead(bookingId, role).then(notifyUnreadChanged).catch(() => {})
       inputRef.current?.focus()
     } catch {
       setError('Failed to send. Please try again.')
@@ -134,6 +164,7 @@ export default function ChatPanel({
           {/* Messages — WhatsApp style wallpaper */}
           <div
               ref={scrollRef}
+              onScroll={handleScroll}
               className="flex-1 overflow-y-auto px-3 sm:px-4 py-4 space-y-2"
               style={{
                 backgroundColor: '#ECE5DD',

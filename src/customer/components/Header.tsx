@@ -2,7 +2,7 @@ import { useEffect, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { MessageCircle } from 'lucide-react'
 import { useAuth } from '../context/AuthContext'
-import { getUnreadCount } from '../../services/chatService'
+import { getUnreadCount, CHAT_UNREAD_EVENT } from '../../services/chatService'
 import ChatDrawer from './chat/ChatDrawer'
 
 export default function Header() {
@@ -21,10 +21,12 @@ export default function Header() {
     }
 
     refresh()
+    window.addEventListener(CHAT_UNREAD_EVENT, refresh)
     const interval = setInterval(refresh, 15000)
     return () => {
       cancelled = true
       clearInterval(interval)
+      window.removeEventListener(CHAT_UNREAD_EVENT, refresh)
     }
   }, [user])
 

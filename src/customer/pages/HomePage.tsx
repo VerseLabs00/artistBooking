@@ -11,7 +11,7 @@ import api from "../lib/api";
 import { useAuth } from "../context/AuthContext";
 import toast from "react-hot-toast";
 import ChatDrawer from "../components/chat/ChatDrawer";
-import { getUnreadCount } from "../../services/chatService";
+import { getUnreadCount, CHAT_UNREAD_EVENT } from "../../services/chatService";
 import { getArtists, getCategories, getNearYou, getStats } from "../services/discoveryService";
 import { toggleFavorite, getFavorites } from "../services/favoriteService";
 import { getBookings } from "../services/bookingService";
@@ -270,8 +270,12 @@ export default function HomePage() {
             getUnreadCount('customer').then(setUnreadChats).catch(() => {});
         };
         refresh();
+        window.addEventListener(CHAT_UNREAD_EVENT, refresh);
         const interval = setInterval(refresh, 15000);
-        return () => clearInterval(interval);
+        return () => {
+            clearInterval(interval);
+            window.removeEventListener(CHAT_UNREAD_EVENT, refresh);
+        };
     }, []);
 
     useEffect(() => {

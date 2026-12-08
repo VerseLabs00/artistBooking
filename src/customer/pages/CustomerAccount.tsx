@@ -24,7 +24,7 @@ import {
 } from 'lucide-react'
 import { getBookings, getBooking, cancelBooking } from '../services/bookingService'
 import ChatDrawer from '../components/chat/ChatDrawer'
-import { getUnreadCount } from '../../services/chatService'
+import { getUnreadCount, CHAT_UNREAD_EVENT } from '../../services/chatService'
 import { toggleFavorite, getFavorites } from '../services/favoriteService'
 import type { FavoriteArtist } from '../services/favoriteService'
 import type { BookingSummary } from '../services/bookingService'
@@ -102,8 +102,12 @@ export default function CustomerAccount() {
       getUnreadCount('customer').then(setUnreadChats).catch(() => {})
     }
     refreshChats()
+    window.addEventListener(CHAT_UNREAD_EVENT, refreshChats)
     const interval = setInterval(refreshChats, 15000)
-    return () => clearInterval(interval)
+    return () => {
+      clearInterval(interval)
+      window.removeEventListener(CHAT_UNREAD_EVENT, refreshChats)
+    }
   }, [])
 
   const fetchFavorites = async () => {
